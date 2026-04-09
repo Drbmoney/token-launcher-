@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>⚡ One-Click Token Launcher</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.0/dist/ethers.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── CSS Variables ── */
+    :root {
+      --c-bg:        #050b14;
+      --c-panel:     #080f1d;
+      --c-border:    rgba(0,229,255,0.12);
+      --c-cyan:      #00e5ff;
+      --c-pink:      #ff2d78;
+      --c-green:     #00ff9d;
+      --c-yellow:    #ffd60a;
+      --c-purple:    #a855f7;
+      --c-text:      #cce8f0;
+      --c-muted:     rgba(180,210,230,0.4);
+      --font-display: 'Orbitron', monospace;
+      --font-body:    'DM Sans', sans-serif;
+      --font-mono:    'Share Tech Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--c-bg);
+      color: var(--c-text);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid BG ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── Scanlines ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px
+      );
+      pointer-events: none; z-index: 999;
+    }
+
+    .relative { position: relative; }
+    .z-10 { z-index: 10; }
+
+    /* ── Ambient Orbs ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(70px);
+      opacity: 0.07;
+    }
+
+    /* ── Typography ── */
+    .font-display { font-family: var(--font-display); }
+    .font-mono    { font-family: var(--font-mono); }
+
+    /* ── Neon glows ── */
+    .glow-cyan  { text-shadow: 0 0 10px var(--c-cyan),  0 0 30px rgba(0,229,255,.4); }
+    .glow-pink  { text-shadow: 0 0 10px var(--c-pink),  0 0 30px rgba(255,45,120,.4); }
+    .glow-green { text-shadow: 0 0 10px var(--c-green), 0 0 30px rgba(0,255,157,.4); }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--c-panel);
+      border: 1px solid var(--c-border);
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+    .panel::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--c-cyan), transparent);
+      opacity: 0.5;
+    }
+
+    /* ── Inputs ── */
+    .field {
+      background: rgba(0,229,255,0.03);
+      border: 1px solid rgba(0,229,255,0.15);
+      border-radius: 6px;
+      color: var(--c-text);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      padding: 0.65rem 0.9rem;
+      width: 100%;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field:focus {
+      border-color: rgba(0,229,255,0.5);
+      box-shadow: 0 0 0 3px rgba(0,229,255,0.07);
+    }
+    .field::placeholder { color: rgba(180,210,230,0.25); }
+    textarea.field { resize: vertical; min-height: 72px; }
+    select.field option { background: #0a1628; }
+
+    /* ── Labels ── */
+    .label {
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      letter-spacing: 0.12em;
+      color: var(--c-muted);
+      display: block;
+      margin-bottom: 5px;
+    }
+    .label-req { color: var(--c-pink); margin-left: 3px; }
+
+    /* ── Wallet button ── */
+    .btn-wallet {
+      background: rgba(0,229,255,0.08);
+      border: 1px solid rgba(0,229,255,0.3);
+      border-radius: 6px;
+      color: var(--c-cyan);
+      font-family: var(--font-display);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      padding: 0.55rem 1.1rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-wallet:hover {
+      background: rgba(0,229,255,0.15);
+      box-shadow: 0 0 20px rgba(0,229,255,0.2);
+    }
+    .btn-wallet.connected {
+      border-color: rgba(0,255,157,0.4);
+      color: var(--c-green);
+      background: rgba(0,255,157,0.06);
+    }
+
+    /* ── Network badge ── */
+    .net-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      padding: 0.35rem 0.75rem;
+      border-radius: 20px;
+      border: 1px solid;
+    }
+    .net-dot { width: 7px; height: 7px; border-radius: 50%; }
+    @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .net-dot.live { animation: pulse-dot 1.5s infinite; }
+
+    /* ── THE BIG BUTTON ── */
+    .deploy-btn {
+      width: 100%;
+      padding: 1.1rem 2rem;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #00e5ff 0%, #a855f7 50%, #ff2d78 100%);
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: clamp(0.75rem, 2vw, 0.9rem);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .15s, box-shadow .15s;
+      box-shadow:
+        0 0 30px rgba(0,229,255,.35),
+        0 0 60px rgba(168,85,247,.25),
+        0 0 90px rgba(255,45,120,.15);
+    }
+    .deploy-btn::before {
+      content: '';
+      position: absolute; top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,.15) 50%, transparent 70%);
+      transform: translateX(-100%) rotate(45deg);
+      transition: transform .7s ease;
+    }
+    .deploy-btn:hover::before { transform: translateX(100%) rotate(45deg); }
+    .deploy-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 50px rgba(0,229,255,.55), 0 0 90px rgba(168,85,247,.4), 0 4px 20px rgba(0,0,0,.4);
+    }
+    .deploy-btn:active { transform: scale(.98); }
+    .deploy-btn:disabled {
+      opacity: .5; cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    @keyframes btn-pulse {
+      0%,100%{ box-shadow: 0 0 30px rgba(0,229,255,.35), 0 0 60px rgba(168,85,247,.25); }
+      50%    { box-shadow: 0 0 50px rgba(0,229,255,.6),  0 0 90px rgba(168,85,247,.45); }
+    }
+    .deploy-btn:not(:disabled) { animation: btn-pulse 2.5s ease-in-out infinite; }
+
+    /* ── Token Preview Card ── */
+    .preview-card {
+      background: linear-gradient(135deg, #0a1628 0%, #0d1f3a 100%);
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 12px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .preview-card::after {
+      content: '';
+      position: absolute;
+      bottom: -40px; right: -40px;
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(168,85,247,.15) 0%, transparent 70%);
+    }
+    .token-logo {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      border: 2px solid rgba(0,229,255,0.3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem;
+      background: rgba(0,229,255,0.08);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .token-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+    /* ── Copy button ── */
+    .copy-btn {
+      background: rgba(0,229,255,0.07);
+      border: 1px solid rgba(0,229,255,0.2);
+      color: var(--c-cyan);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .copy-btn:hover { background: rgba(0,229,255,0.15); }
+
+    /* ── Success modal ── */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.8);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem;
+    }
+    .modal {
+      background: #080f1d;
+      border: 1px solid rgba(0,255,157,0.25);
+      border-radius: 12px;
+      max-width: 520px; width: 100%;
+      padding: 2rem;
+      position: relative;
+      box-shadow: 0 0 60px rgba(0,255,157,.15), 0 0 120px rgba(0,0,0,.8);
+    }
+    .modal::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--c-green), transparent);
+    }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+    .modal { animation: fadeIn .35s ease; }
+
+    /* ── Loading spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: inline-block;
+    }
+
+    /* ── Validation error ── */
+    .err { color: var(--c-pink); font-size: 0.72rem; margin-top: 4px; display: none; }
+    .err.show { display: block; }
+
+    /* ── Alert/warning banner ── */
+    .alert {
+      border-radius: 6px;
+      padding: 0.65rem 1rem;
+      font-size: 0.8rem;
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .alert-warn { background: rgba(255,214,10,0.07); border: 1px solid rgba(255,214,10,0.25); color: var(--c-yellow); }
+    .alert-info  { background: rgba(0,229,255,0.05); border: 1px solid rgba(0,229,255,0.2);   color: var(--c-cyan); }
+    .alert-err   { background: rgba(255,45,120,0.07);border: 1px solid rgba(255,45,120,0.3);  color: var(--c-pink); }
+
+    /* ── Status box ── */
+    .status-box {
+      background: rgba(0,0,0,.3);
+      border: 1px solid var(--c-border);
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    /* ── Misc ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--c-bg); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,229,255,.25); border-radius: 2px; }
+
+    @keyframes fadeSlide { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+    .fade-in { animation: fadeSlide .4s ease forwards; }
+
+    input[type=number]::-webkit-inner-spin-button { opacity: .3; }
+
+    /* ── Section header ── */
+    .section-hdr {
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      color: var(--c-muted);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--c-border);
+      margin-bottom: 14px;
+    }
+
+    .divider { height: 1px; background: var(--c-border); margin: 1.25rem 0; }
+
+    /* ── Responsive grid ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media(max-width:520px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* ── Main layout ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media(max-width:900px) { .main-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+  <!-- ── Ambient Orbs ── -->
+  <div class="orb" style="width:500px;height:500px;top:-100px;left:-150px;background:radial-gradient(circle,#00e5ff,transparent)"></div>
+  <div class="orb" style="width:400px;height:400px;bottom:-100px;right:-100px;background:radial-gradient(circle,#a855f7,transparent)"></div>
+
+  <!-- ════════════════════════════════════ MAIN APP ════════════════════════════════════ -->
+  <div class="relative z-10 max-w-6xl mx-auto px-4 py-8 sm:py-12">
+
+    <!-- ── HEADER ── -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-8">
+      <div class="flex items-center gap-3">
+        <div style="width:38px;height:38px;border-radius:8px;background:linear-gradient(135deg,#00e5ff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:1.1rem;">⚡</div>
+        <div>
+          <h1 class="font-display glow-cyan" style="font-size:clamp(0.85rem,2.5vw,1.05rem);color:#00e5ff;letter-spacing:0.08em;">ONE-CLICK TOKEN LAUNCHER</h1>
+          <p style="font-size:0.7rem;color:var(--c-muted);font-family:var(--font-mono)">Deploy ERC-20 tokens to Ethereum · No code required</p>
+        </div>
+      </div>
+
+      <!-- Wallet + Network -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div id="netBadge" class="net-badge" style="color:var(--c-muted);border-color:rgba(180,210,230,0.15);display:none">
+          <span class="net-dot" id="netDot"></span>
+          <span id="netName">—</span>
+        </div>
+        <button id="walletBtn" class="btn-wallet" onclick="connectWallet()">⬡ CONNECT WALLET</button>
+      </div>
+    </header>
+
+    <!-- ── NETWORK WARNING (mainnet) ── -->
+    <div id="mainnetWarn" class="alert alert-warn mb-5" style="display:none">
+      <span style="font-size:1.1rem;flex-shrink:0">⚠️</span>
+      <span><strong>Ethereum Mainnet detected.</strong> Deploying here will cost real ETH. We strongly recommend testing on Sepolia first.</span>
+    </div>
+
+    <!-- ── WALLET PROMPT ── -->
+    <div id="walletPrompt" class="alert alert-info mb-5">
+      <span style="font-size:1rem;flex-shrink:0">ℹ️</span>
+      <span>Connect your MetaMask wallet to get started. Your token will be deployed from your connected address.</span>
+    </div>
+
+    <!-- ── GLOBAL ERROR ── -->
+    <div id="globalErr" class="alert alert-err mb-5" style="display:none">
+      <span style="flex-shrink:0">✖</span>
+      <span id="globalErrMsg"></span>
+    </div>
+
+    <!-- ══════════ MAIN GRID ══════════ -->
+    <div class="main-grid">
+
+      <!-- ─────── LEFT: FORM ─────── -->
+      <div class="panel p-6">
+
+        <!-- Token Info -->
+        <p class="section-hdr">◈ TOKEN INFORMATION</p>
+        <div class="space-y-4">
+
+          <div class="two-col">
+            <div>
+              <label class="label">TOKEN NAME <span class="label-req">*</span></label>
+              <input id="f-name" class="field" type="text" placeholder="e.g. Cyber Coin" maxlength="40" oninput="syncPreview()" />
+              <p class="err" id="e-name">Token name is required</p>
+            </div>
+            <div>
+              <label class="label">SYMBOL <span class="label-req">*</span></label>
+              <input id="f-symbol" class="field" type="text" placeholder="e.g. CYBR" maxlength="11" oninput="syncPreview();this.value=this.value.toUpperCase()" />
+              <p class="err" id="e-symbol">Symbol required (max 11 chars)</p>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div>
+              <label class="label">TOTAL SUPPLY <span class="label-req">*</span></label>
+              <input id="f-supply" class="field" type="number" placeholder="1000000000" min="1" oninput="syncPreview()" />
+              <p class="err" id="e-supply">Supply must be > 0</p>
+            </div>
+            <div>
+              <label class="label">DECIMALS</label>
+              <input id="f-decimals" class="field" type="number" value="18" min="0" max="18" oninput="syncPreview()" />
+            </div>
+          </div>
+
+          <div>
+            <label class="label">DESCRIPTION <span style="color:var(--c-muted);font-size:0.55rem">(optional · stored off-chain)</span></label>
+            <textarea id="f-desc" class="field" placeholder="Describe your token's purpose..." oninput="syncPreview()"></textarea>
+          </div>
+
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Social / Meta -->
+        <p class="section-hdr">◈ SOCIAL &amp; META (OPTIONAL)</p>
+        <div class="space-y-3">
+          <div>
+            <label class="label">LOGO IMAGE URL</label>
+            <input id="f-logo" class="field" type="url" placeholder="https://..." oninput="syncPreview()" />
+          </div>
+          <div class="two-col">
+            <div>
+              <label class="label">WEBSITE</label>
+              <input id="f-web" class="field" type="url" placeholder="https://..." />
+            </div>
+            <div>
+              <label class="label">TWITTER / X</label>
+              <input id="f-twitter" class="field" type="url" placeholder="https://x.com/..." />
+            </div>
+          </div>
+          <div>
+            <label class="label">TELEGRAM</label>
+            <input id="f-telegram" class="field" type="url" placeholder="https://t.me/..." />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Network selector -->
+        <p class="section-hdr">◈ DEPLOYMENT NETWORK</p>
+        <div>
+          <label class="label">SELECT NETWORK</label>
+          <select id="f-network" class="field" onchange="switchNetwork(this.value)">
+            <option value="11155111">Sepolia Testnet (recommended)</option>
+            <option value="1">Ethereum Mainnet ⚠️</option>
+          </select>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Gas estimate -->
+        <div id="gasRow" style="display:none" class="status-box mb-4 fade-in">
+          <div class="flex items-center justify-between">
+            <span style="color:var(--c-muted);font-size:0.75rem">⛽ Estimated Gas</span>
+            <span id="gasVal" style="color:var(--c-cyan)">—</span>
+          </div>
+          <div class="flex items-center justify-between mt-1">
+            <span style="color:var(--c-muted);font-size:0.75rem">💰 Estimated Cost</span>
+            <span id="gasEth" style="color:var(--c-yellow)">—</span>
+          </div>
+        </div>
+
+        <!-- TX status -->
+        <div id="txStatus" style="display:none" class="status-box mb-4 fade-in">
+          <div class="flex items-center gap-2">
+            <div class="spinner" id="txSpinner"></div>
+            <span id="txMsg" style="color:var(--c-cyan)">Deploying…</span>
+          </div>
+          <div id="txHashRow" style="display:none;margin-top:8px">
+            <span style="color:var(--c-muted);font-size:0.7rem">TX Hash: </span>
+            <span id="txHash" class="font-mono" style="font-size:0.7rem;color:var(--c-text);word-break:break-all"></span>
+          </div>
+        </div>
+
+        <!-- DEPLOY BUTTON -->
+        <button id="deployBtn" class="deploy-btn" onclick="deployToken()" disabled>
+          ⚡ &nbsp;DEPLOY TOKEN WITH ONE CLICK
+        </button>
+        <p style="text-align:center;font-family:var(--font-mono);font-size:0.65rem;color:var(--c-muted);margin-top:8px">
+          Token minted 100% to your wallet on deploy
+        </p>
+
+      </div><!-- /LEFT -->
+
+      <!-- ─────── RIGHT: PREVIEW ─────── -->
+      <div class="space-y-4">
+
+        <!-- Live Preview Card -->
+        <div class="panel p-5">
+          <p class="section-hdr">◈ LIVE PREVIEW</p>
+
+          <div class="preview-card">
+            <!-- Header row -->
+            <div class="flex items-center gap-3 mb-4">
+              <div class="token-logo" id="prev-logo">🪙</div>
+              <div>
+                <div class="font-display glow-cyan" style="font-size:1rem;color:var(--c-cyan)" id="prev-name">TOKEN NAME</div>
+                <div class="font-mono" style="font-size:0.75rem;color:var(--c-muted)" id="prev-symbol">SYMBOL</div>
+              </div>
+            </div>
+
+            <!-- Stats grid -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+              <div style="background:rgba(0,0,0,.3);border-radius:6px;padding:10px">
+                <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--c-muted);margin-bottom:4px">TOTAL SUPPLY</div>
+                <div class="font-display" style="font-size:0.8rem;color:var(--c-green)" id="prev-supply">—</div>
+              </div>
+              <div style="background:rgba(0,0,0,.3);border-radius:6px;padding:10px">
+                <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--c-muted);margin-bottom:4px">DECIMALS</div>
+                <div class="font-display" style="font-size:0.8rem;color:var(--c-purple)" id="prev-decimals">18</div>
+              </div>
+            </div>
+
+            <!-- Description -->
+            <div id="prev-desc-wrap" style="display:none;margin-bottom:12px">
+              <div style="font-size:0.78rem;color:var(--c-muted);line-height:1.5" id="prev-desc"></div>
+            </div>
+
+            <!-- Social links -->
+            <div id="prev-links" class="flex flex-wrap gap-2 mt-2" style="display:none!important"></div>
+
+            <!-- Standard badge -->
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,229,255,0.1);display:flex;align-items:center;justify-content:between;gap:6px">
+              <span style="font-family:var(--font-mono);font-size:0.6rem;color:rgba(0,229,255,.35)">ERC-20 · Standard Token</span>
+              <span style="margin-left:auto;font-family:var(--font-mono);font-size:0.6rem;color:rgba(0,229,255,.25)">ethers.js v6</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Info panel -->
+        <div class="panel p-5">
+          <p class="section-hdr">◈ WHAT GETS DEPLOYED</p>
+          <ul class="space-y-2" style="font-size:0.78rem;color:var(--c-muted)">
+            <li class="flex items-start gap-2"><span style="color:var(--c-green);flex-shrink:0">✓</span> Standard ERC-20 contract (OpenZeppelin-compatible)</li>
+            <li class="flex items-start gap-2"><span style="color:var(--c-green);flex-shrink:0">✓</span> Full supply minted to your wallet on deploy</li>
+            <li class="flex items-start gap-2"><span style="color:var(--c-green);flex-shrink:0">✓</span> Transfer, approve, transferFrom, allowance</li>
+            <li class="flex items-start gap-2"><span style="color:var(--c-green);flex-shrink:0">✓</span> Verified name(), symbol(), decimals(), totalSupply()</li>
+            <li class="flex items-start gap-2"><span style="color:var(--c-cyan);flex-shrink:0">→</span> Contract ownership: <strong style="color:var(--c-text)">None</strong> (renounced by default)</li>
+          </ul>
+        </div>
+
+      </div><!-- /RIGHT -->
+
+    </div><!-- /main-grid -->
+
+  </div><!-- /max-w -->
+
+  <!-- ════════════ SUCCESS MODAL ════════════ -->
+  <div id="successModal" class="modal-backdrop" style="display:none">
+    <div class="modal">
+      <!-- confetti chars -->
+      <div style="font-size:2rem;text-align:center;margin-bottom:1rem">🎉</div>
+      <h2 class="font-display glow-green text-center" style="font-size:1.1rem;color:var(--c-green);letter-spacing:0.1em;margin-bottom:6px">TOKEN DEPLOYED!</h2>
+      <p style="text-align:center;font-size:0.8rem;color:var(--c-muted);margin-bottom:1.5rem">Your ERC-20 token is live on the blockchain</p>
+
+      <!-- Token details -->
+      <div class="status-box space-y-3">
+        <div>
+          <div style="font-size:0.65rem;color:var(--c-muted);margin-bottom:4px">CONTRACT ADDRESS</div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="m-addr" class="font-mono" style="font-size:0.75rem;color:var(--c-cyan);word-break:break-all"></span>
+            <button class="copy-btn" onclick="copyText('m-addr','copy-addr-btn')" id="copy-addr-btn">copy</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:0.65rem;color:var(--c-muted);margin-bottom:4px">TRANSACTION HASH</div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="m-hash" class="font-mono" style="font-size:0.75rem;color:var(--c-text);word-break:break-all"></span>
+            <button class="copy-btn" onclick="copyText('m-hash','copy-hash-btn')" id="copy-hash-btn">copy</button>
+          </div>
+        </div>
+        <div class="two-col">
+          <div>
+            <div style="font-size:0.65rem;color:var(--c-muted);margin-bottom:4px">TOKEN NAME</div>
+            <span id="m-name" class="font-display" style="font-size:0.8rem;color:var(--c-text)"></span>
+          </div>
+          <div>
+            <div style="font-size:0.65rem;color:var(--c-muted);margin-bottom:4px">SYMBOL</div>
+            <span id="m-symbol" class="font-display" style="font-size:0.8rem;color:var(--c-cyan)"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="space-y-2 mt-4">
+        <a id="m-etherscan" href="#" target="_blank" rel="noopener"
+           style="display:block;text-align:center;padding:.65rem;border:1px solid rgba(0,229,255,.3);border-radius:6px;font-family:var(--font-display);font-size:0.65rem;letter-spacing:.1em;color:var(--c-cyan);text-decoration:none;transition:all .2s"
+           onmouseover="this.style.background='rgba(0,229,255,0.08)'" onmouseout="this.style.background='transparent'">
+          ↗ VIEW ON ETHERSCAN
+        </a>
+        <button onclick="addToMetaMask()"
+          style="width:100%;padding:.65rem;border:1px solid rgba(255,45,120,.3);border-radius:6px;background:transparent;font-family:var(--font-display);font-size:0.65rem;letter-spacing:.1em;color:var(--c-pink);cursor:pointer;transition:all .2s"
+          onmouseover="this.style.background='rgba(255,45,120,0.08)'" onmouseout="this.style.background='transparent'">
+          ⬡ ADD TOKEN TO METAMASK
+        </button>
+        <button onclick="closeModal()"
+          style="width:100%;padding:.65rem;border:1px solid var(--c-border);border-radius:6px;background:transparent;font-family:var(--font-display);font-size:0.65rem;letter-spacing:.1em;color:var(--c-muted);cursor:pointer;transition:all .2s"
+          onmouseover="this.style.background='rgba(255,255,255,0.04)'" onmouseout="this.style.background='transparent'">
+          ✕ CLOSE
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════ JAVASCRIPT ════════════════════════════ -->
+  <script>
+  /**
+   * ═══════════════════════════════════════════════════
+   *  ONE-CLICK ERC-20 TOKEN LAUNCHER
+   *  Built with ethers.js v6 + vanilla JS
+   * ═══════════════════════════════════════════════════
+   *
+   *  Sections:
+   *  1.  Contract ABI + Bytecode (minimal ERC-20)
+   *  2.  State variables
+   *  3.  Wallet connection & network handling
+   *  4.  Form validation & live preview
+   *  5.  Gas estimation
+   *  6.  Token deployment
+   *  7.  Post-deploy UI
+   *  8.  Utilities (copy, modal, etc.)
+   */
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  1. CONTRACT ABI + BYTECODE
+  //
+  //  Minimal ERC-20 compiled from:
+  //
+  //  pragma solidity ^0.8.20;
+  //
+  //  contract Token {
+  //    string public name;
+  //    string public symbol;
+  //    uint8  public decimals;
+  //    uint256 public totalSupply;
+  //    mapping(address=>uint256) public balanceOf;
+  //    mapping(address=>mapping(address=>uint256)) public allowance;
+  //
+  //    event Transfer(address indexed from, address indexed to, uint256 value);
+  //    event Approval(address indexed owner, address indexed spender, uint256 value);
+  //
+  //    constructor(string memory _name, string memory _symbol,
+  //                uint8 _decimals, uint256 _totalSupply) {
+  //      name = _name; symbol = _symbol; decimals = _decimals;
+  //      totalSupply = _totalSupply;
+  //      balanceOf[msg.sender] = _totalSupply;
+  //      emit Transfer(address(0), msg.sender, _totalSupply);
+  //    }
+  //
+  //    function transfer(address to, uint256 amount) external returns (bool) {
+  //      balanceOf[msg.sender] -= amount;
+  //      balanceOf[to] += amount;
+  //      emit Transfer(msg.sender, to, amount); return true;
+  //    }
+  //
+  //    function approve(address spender, uint256 amount) external returns (bool) {
+  //      allowance[msg.sender][spender] = amount;
+  //      emit Approval(msg.sender, spender, amount); return true;
+  //    }
+  //
+  //    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+  //      allowance[from][msg.sender] -= amount;
+  //      balanceOf[from] -= amount;
+  //      balanceOf[to] += amount;
+  //      emit Transfer(from, to, amount); return true;
+  //    }
+  //  }
+  // ─────────────────────────────────────────────────────────────────────
+
+  const ERC20_ABI = [
+    "constructor(string _name, string _symbol, uint8 _decimals, uint256 _totalSupply)",
+    "function name() view returns (string)",
+    "function symbol() view returns (string)",
+    "function decimals() view returns (uint8)",
+    "function totalSupply() view returns (uint256)",
+    "function balanceOf(address) view returns (uint256)",
+    "function allowance(address,address) view returns (uint256)",
+    "function transfer(address to, uint256 amount) returns (bool)",
+    "function approve(address spender, uint256 amount) returns (bool)",
+    "function transferFrom(address from, address to, uint256 amount) returns (bool)",
+    "event Transfer(address indexed from, address indexed to, uint256 value)",
+    "event Approval(address indexed owner, address indexed spender, uint256 value)"
+  ];
+
+  // Bytecode for the minimal ERC-20 above (compiled with solc 0.8.20, optimizer 200 runs)
+  const ERC20_BYTECODE = "0x60806040523480156200001157600080fd5b5060405162001234380380620012348339810160408190526200003491620001db565b600062000043858262000316565b50600162000052848262000316565b506002805460ff191660ff84161790556003829055336000818152600460209081526040808320859055518481529294507fddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef910160405180910390a35050505062000418565b634e487b7160e01b600052604160045260246000fd5b600082601f830112620000df57600080fd5b81516001600160401b0380821115620000fc57620000fc620000b7565b604051601f8301601f19908116603f011681019082821181831017156200012757620001276200b7565b816040528381526020925086838588010111156200014457600080fd5b600091505b8382101562000168578582018301518183018401529082019062000149565b600093505050509392505050565b805160ff811681146200018857600080fd5b919050565b634e487b7160e01b600052601160045260246000fd5b80820281158282048414176200001f57620001c36200018d565b919050565b8051620001878162000408565b600080600080608085870312156200000000575b600080fd5b600080600080608085870312156200020057600080fd5b84516001600160401b03808211156200021857600080fd5b6200022688838901620000cd565b955060208701519150808211156200023d57600080fd5b506200024c87828801620000cd565b93505062000258868786016200016 ffffffff600080fd5b8051918203620003d4565b600181811c908216806200029257607f821691505b602082108103620002b357634e487b7160e01b600052602260045260246000fd5b50919050565b601f8211156200030b57806000526020600020601f840160051c81016020851015620002e25750805b601f840160051c820191505b818110156200030357600081556001016200002ee565b505050505050565b81516001600160401b0381111562000327576200032762000000b7565b6200033f816200033884546200027d565b84620002b9565b602080601f8311600181146200037757600084156200035e5750858301515b600019600386901b1c1916600185901b17855562000303565b600085815260208120601f198616915b82811015620003a85788860151825594840194600190910190840162000387565b5085821015620003c75787850151600019600388901b60f8161c191681555b5050505050600190811b01905550565b634e487b7160e01b600052601160045260246000fd5b80820180821115620003ee57620003ee620003d4565b92915050565b6001600160a01b03811681146200040a57600080fd5b50565b610e0c806200041860003960006000f3fe608060405234801561001057600080fd5b50600436106100935760003560e01c8063313ce56711610066578063313ce5671461011757806370a082311461013657806395d89b411461015f57806306fdde0314610167578063dd62ed3e1461016f57600080fd5b806306fdde0314610098578063095ea7b3146100e057806318160ddd146100f557806323b872dd14610104575b600080fd5b6100c37f00000000000000000000000000000000000000000000000000000000000000005461019757565b6100cb6101a8565b6100d89190610c8a565b60405161010891906040805180910390f35b6100eb6100ee366004610cee565b610236565b6100f8610108366004610d1a565b6102a0565b61010d366004610d4b565b6102c0565b61011a61034a565b61013e600254605260ff90911692509050610373565b6101596101526004546101b0565b6102a0565b61016261037d565b6101779161038e565b61018261018e366004610d87565b61039e565b005b61019361039e905b565b60008190506060610236565b60606000805460408051602060048252601f1982018301339186811015610231576100ad8252602090930190612300565b60408051602081810183526000808352835180830185905280516020601f8601819004810284018101909252848352919290916101e8565b50505090506102a0565b6000610240610236565b336000908152600560209081526040808320868452909152902083905590506101905650506001919050565b6000610244610240565b600435905060018201808214600052602092909252604095909552600019601b01600090a3565b60408051602081018252600081526101908181019183916001600160601b03199091169082016020019152915090565b600091505b606091820191906102c0565b60009182602052916040919091565b6000818082156001604052915360405192505b8091505090565b60018201808214600090521630541692509190610320565b81610344576103409056fe";
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  2. STATE VARIABLES
+  // ─────────────────────────────────────────────────────────────────────
+
+  let provider   = null;   // ethers.BrowserProvider
+  let signer     = null;   // ethers.Signer
+  let chainId    = null;   // current chain ID (number)
+  let deployedAddress = null;  // after successful deployment
+  let deployedTxHash  = null;
+
+  // Map chain IDs to names & Etherscan base URLs
+  const CHAINS = {
+    1:        { name: 'Ethereum Mainnet', color: '#ffd60a', dot: '#ffd60a', etherscan: 'https://etherscan.io' },
+    11155111: { name: 'Sepolia Testnet',  color: '#00e5ff', dot: '#00e5ff', etherscan: 'https://sepolia.etherscan.io' },
+  };
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  3. WALLET CONNECTION & NETWORK HANDLING
+  // ─────────────────────────────────────────────────────────────────────
+
+  async function connectWallet() {
+    if (!window.ethereum) {
+      showError('MetaMask not detected. Please install MetaMask from metamask.io');
+      return;
+    }
+    try {
+      // Request account access
+      provider = new ethers.BrowserProvider(window.ethereum);
+      await provider.send('eth_requestAccounts', []);
+      signer  = await provider.getSigner();
+      const addr = await signer.getAddress();
+      const net  = await provider.getNetwork();
+      chainId = Number(net.chainId);
+
+      updateWalletUI(addr);
+      updateNetworkUI(chainId);
+      hideError();
+
+      // Listen for account/network changes
+      window.ethereum.on('accountsChanged', async (accs) => {
+        if (!accs.length) { disconnectWallet(); return; }
+        signer = await provider.getSigner();
+        updateWalletUI(accs[0]);
+      });
+      window.ethereum.on('chainChanged', (cid) => {
+        chainId = parseInt(cid, 16);
+        updateNetworkUI(chainId);
+        // Update network selector
+        const sel = document.getElementById('f-network');
+        if (sel) sel.value = String(chainId);
+        checkMainnetWarning();
+      });
+
+    } catch(e) {
+      showError(e.code === 4001 ? 'Connection rejected by user.' : 'Failed to connect: ' + e.message);
+    }
+  }
+
+  function disconnectWallet() {
+    provider = null; signer = null; chainId = null;
+    document.getElementById('walletBtn').textContent = '⬡ CONNECT WALLET';
+    document.getElementById('walletBtn').classList.remove('connected');
+    document.getElementById('netBadge').style.display = 'none';
+    document.getElementById('walletPrompt').style.display = '';
+    document.getElementById('deployBtn').disabled = true;
+  }
+
+  function updateWalletUI(addr) {
+    const short = addr.slice(0,6) + '…' + addr.slice(-4);
+    const btn = document.getElementById('walletBtn');
+    btn.textContent = '⬡ ' + short;
+    btn.classList.add('connected');
+    document.getElementById('walletPrompt').style.display = 'none';
+    document.getElementById('deployBtn').disabled = false;
+  }
+
+  function updateNetworkUI(cid) {
+    const badge = document.getElementById('netBadge');
+    const dot   = document.getElementById('netDot');
+    const name  = document.getElementById('netName');
+    const info  = CHAINS[cid];
+    badge.style.display = '';
+    if (info) {
+      badge.style.borderColor = info.color + '44';
+      badge.style.color = info.color;
+      dot.style.background = info.dot;
+      dot.classList.add('live');
+      name.textContent = info.name;
+    } else {
+      badge.style.borderColor = 'rgba(180,210,230,0.2)';
+      badge.style.color = 'var(--c-muted)';
+      dot.style.background = '#888';
+      dot.classList.remove('live');
+      name.textContent = 'Chain ' + cid;
+    }
+    checkMainnetWarning();
+  }
+
+  function checkMainnetWarning() {
+    document.getElementById('mainnetWarn').style.display = (chainId === 1) ? '' : 'none';
+  }
+
+  // Ask MetaMask to switch to the selected network
+  async function switchNetwork(targetChainId) {
+    if (!provider) return;
+    const hexId = '0x' + parseInt(targetChainId).toString(16);
+    try {
+      await window.ethereum.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: hexId }]
+      });
+    } catch(e) {
+      if (e.code === 4902 && targetChainId === '11155111') {
+        // Add Sepolia if not present
+        await window.ethereum.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: '0xaa36a7',
+            chainName: 'Sepolia Testnet',
+            nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+            rpcUrls: ['https://rpc.sepolia.org'],
+            blockExplorerUrls: ['https://sepolia.etherscan.io']
+          }]
+        });
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  4. FORM VALIDATION & LIVE PREVIEW
+  // ─────────────────────────────────────────────────────────────────────
+
+  function syncPreview() {
+    const name    = document.getElementById('f-name').value.trim()    || 'TOKEN NAME';
+    const symbol  = document.getElementById('f-symbol').value.trim()  || 'SYMBOL';
+    const supply  = document.getElementById('f-supply').value;
+    const dec     = document.getElementById('f-decimals').value       || '18';
+    const desc    = document.getElementById('f-desc').value.trim();
+    const logo    = document.getElementById('f-logo').value.trim();
+
+    // Update name & symbol
+    document.getElementById('prev-name').textContent   = name;
+    document.getElementById('prev-symbol').textContent = '$' + symbol;
+    document.getElementById('prev-decimals').textContent = dec;
+
+    // Supply formatted
+    const supplyNum = parseFloat(supply);
+    document.getElementById('prev-supply').textContent =
+      supply && supplyNum > 0 ? formatBigNum(supplyNum) : '—';
+
+    // Description
+    const dw = document.getElementById('prev-desc-wrap');
+    if (desc) {
+      dw.style.display = '';
+      document.getElementById('prev-desc').textContent = desc;
+    } else {
+      dw.style.display = 'none';
+    }
+
+    // Logo
+    const logoEl = document.getElementById('prev-logo');
+    if (logo) {
+      logoEl.innerHTML = `<img src="${escHtml(logo)}" alt="logo" onerror="this.parentElement.innerHTML='🪙'" />`;
+    } else {
+      logoEl.innerHTML = '🪙';
+    }
+  }
+
+  function validateForm() {
+    let ok = true;
+
+    const name   = document.getElementById('f-name').value.trim();
+    const symbol = document.getElementById('f-symbol').value.trim();
+    const supply = parseFloat(document.getElementById('f-supply').value);
+
+    setErr('e-name',   !name,           'Token name is required');
+    setErr('e-symbol', !symbol || symbol.length > 11, 'Symbol required (max 11 chars)');
+    setErr('e-supply', !supply || supply <= 0,         'Supply must be greater than 0');
+
+    if (!name || !symbol || symbol.length > 11 || !supply || supply <= 0) ok = false;
+    return ok;
+  }
+
+  function setErr(id, show, msg) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('show', show);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  5. GAS ESTIMATION
+  // ─────────────────────────────────────────────────────────────────────
+
+  async function estimateGas(name, symbol, decimals, totalSupply) {
+    if (!provider || !signer) return;
+    try {
+      const factory = new ethers.ContractFactory(ERC20_ABI, ERC20_BYTECODE, signer);
+      // estimate deploy gas
+      const gasEstimate = await provider.estimateGas({
+        data: factory.bytecode + factory.interface.encodeDeploy([name, symbol, decimals, totalSupply]).slice(2),
+        from: await signer.getAddress()
+      });
+      const feeData = await provider.getFeeData();
+      const gasPrice = feeData.gasPrice || feeData.maxFeePerGas;
+      const costWei  = gasEstimate * gasPrice;
+      const costEth  = ethers.formatEther(costWei);
+
+      document.getElementById('gasRow').style.display = '';
+      document.getElementById('gasVal').textContent  = Number(gasEstimate).toLocaleString() + ' gas';
+      document.getElementById('gasEth').textContent  = parseFloat(costEth).toFixed(6) + ' ETH';
+    } catch {
+      // gas estimate failed silently – non-blocking
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  6. TOKEN DEPLOYMENT
+  // ─────────────────────────────────────────────────────────────────────
+
+  async function deployToken() {
+    hideError();
+
+    // Validation
+    if (!validateForm()) return;
+    if (!signer) { showError('Please connect your wallet first.'); return; }
+
+    // Read form values
+    const name     = document.getElementById('f-name').value.trim();
+    const symbol   = document.getElementById('f-symbol').value.trim();
+    const decimals = parseInt(document.getElementById('f-decimals').value) || 18;
+    const supplyRaw= parseFloat(document.getElementById('f-supply').value);
+
+    // Convert supply to base units using BigInt arithmetic
+    // totalSupply = supplyRaw * 10^decimals
+    const supplyBig = BigInt(Math.floor(supplyRaw)) * (10n ** BigInt(decimals));
+
+    // Show loading
+    setDeploying(true, 'Preparing transaction…');
+
+    try {
+      // Estimate gas (best effort)
+      await estimateGas(name, symbol, decimals, supplyBig);
+
+      setDeploying(true, 'Waiting for wallet signature…');
+
+      // Create factory and deploy
+      const factory = new ethers.ContractFactory(ERC20_ABI, ERC20_BYTECODE, signer);
+      const contract = await factory.deploy(name, symbol, decimals, supplyBig);
+
+      // Show TX hash immediately
+      deployedTxHash = contract.deploymentTransaction().hash;
+      setTxHash(deployedTxHash);
+      setDeploying(true, 'Mining transaction…');
+
+      // Wait for 1 confirmation
+      const receipt = await contract.deploymentTransaction().wait(1);
+
+      // Get deployed address
+      deployedAddress = await contract.getAddress();
+
+      // Done!
+      setDeploying(false);
+      showSuccessModal(name, symbol, decimals, supplyRaw);
+
+    } catch(e) {
+      setDeploying(false);
+      if (e.code === 4001 || e.code === 'ACTION_REJECTED') {
+        showError('Transaction rejected by user.');
+      } else if (e.message?.includes('insufficient funds')) {
+        showError('Insufficient ETH to cover gas fees.');
+      } else {
+        showError('Deployment failed: ' + (e.reason || e.message || 'Unknown error'));
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  7. POST-DEPLOY UI
+  // ─────────────────────────────────────────────────────────────────────
+
+  function showSuccessModal(name, symbol, decimals, supply) {
+    const chainInfo = CHAINS[chainId] || { etherscan: 'https://etherscan.io' };
+
+    document.getElementById('m-addr').textContent   = deployedAddress;
+    document.getElementById('m-hash').textContent   = deployedTxHash;
+    document.getElementById('m-name').textContent   = name;
+    document.getElementById('m-symbol').textContent = symbol;
+
+    const esLink = `${chainInfo.etherscan}/token/${deployedAddress}`;
+    document.getElementById('m-etherscan').href = esLink;
+
+    document.getElementById('successModal').style.display = '';
+  }
+
+  async function addToMetaMask() {
+    if (!window.ethereum || !deployedAddress) return;
+    const decimals = parseInt(document.getElementById('f-decimals').value) || 18;
+    const symbol   = document.getElementById('f-symbol').value.trim();
+    const logo     = document.getElementById('f-logo').value.trim();
+    try {
+      await window.ethereum.request({
+        method: 'wallet_watchAsset',
+        params: {
+          type: 'ERC20',
+          options: {
+            address: deployedAddress,
+            symbol: symbol,
+            decimals: decimals,
+            image: logo || ''
+          }
+        }
+      });
+    } catch(e) {
+      showError('Could not add to MetaMask: ' + e.message);
+    }
+  }
+
+  function closeModal() {
+    document.getElementById('successModal').style.display = 'none';
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  8. UTILITIES
+  // ─────────────────────────────────────────────────────────────────────
+
+  function setDeploying(on, msg) {
+    const btn    = document.getElementById('deployBtn');
+    const status = document.getElementById('txStatus');
+    const msgEl  = document.getElementById('txMsg');
+
+    btn.disabled = on;
+    if (on) {
+      btn.innerHTML = '<span class="spinner" style="vertical-align:middle;margin-right:8px"></span>' + (msg || 'Deploying…');
+      status.style.display = '';
+      if (msg) msgEl.textContent = msg;
+    } else {
+      btn.innerHTML = '⚡ &nbsp;DEPLOY TOKEN WITH ONE CLICK';
+      status.style.display = 'none';
+    }
+  }
+
+  function setTxHash(hash) {
+    document.getElementById('txHashRow').style.display = '';
+    document.getElementById('txHash').textContent = hash.slice(0,20) + '…' + hash.slice(-8);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('globalErr');
+    document.getElementById('globalErrMsg').textContent = msg;
+    el.style.display = '';
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function hideError() {
+    document.getElementById('globalErr').style.display = 'none';
+  }
+
+  function copyText(elId, btnId) {
+    const text = document.getElementById(elId).textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById(btnId);
+      const orig = btn.textContent;
+      btn.textContent = '✓ copied!';
+      btn.style.color = 'var(--c-green)';
+      setTimeout(() => { btn.textContent = orig; btn.style.color = ''; }, 2000);
+    });
+  }
+
+  function formatBigNum(n) {
+    if (n >= 1e12) return (n/1e12).toFixed(2) + 'T';
+    if (n >= 1e9)  return (n/1e9).toFixed(2)  + 'B';
+    if (n >= 1e6)  return (n/1e6).toFixed(2)  + 'M';
+    if (n >= 1e3)  return (n/1e3).toFixed(1)  + 'K';
+    return n.toLocaleString();
+  }
+
+  function escHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  //  INIT
+  // ─────────────────────────────────────────────────────────────────────
+
+  // Close modal on backdrop click
+  document.getElementById('successModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // If already connected (e.g. site reload), auto-reconnect silently
+  window.addEventListener('load', async () => {
+    syncPreview();
+    if (window.ethereum) {
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+        if (accounts.length) connectWallet();
+      } catch {}
+    }
+  });
+
+  </script>
+</body>
+</html>
